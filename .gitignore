@@ -43,3 +43,9 @@ Cargo.lock
 .cargo
 
 .DS_STORE
+
+# Docusaurus
+website/node_modules/
+website/.docusaurus/
+website/build/
+website/package-lock.json

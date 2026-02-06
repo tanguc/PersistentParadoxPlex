@@ -1,208 +1,154 @@
-[![GitHub release](https://img.shields.io/github/v/release/tanguc/PersistentParadoxPlex?color=green)](https://github.com/tanguc/PersistentParadoxPlex/releases/latest) ![Build & test](https://github.com/tanguc/PersistentParadoxPlex/workflows/Build%20and%20test/badge.svg?branch=master) ![DockerHub](https://github.com/tanguc/PersistentParadoxPlex/workflows/Build%20&%20Push%20to%20DockerHub/badge.svg?branch=0.0.1-beta.4&event=release)
+# PersistentParadoxPlex
+
+**TCP load balancer that demultiplexes to gRPC upstream microservices.**
+
+Get rid of your big monolithic app where long-lived TCP sockets are a bottleneck. PPlex identifies connections, manages their lifecycle, and routes them to stateless gRPC peers.
+
+[![CI](https://github.com/tanguc/PersistentParadoxPlex/actions/workflows/ci.yml/badge.svg)](https://github.com/tanguc/PersistentParadoxPlex/actions/workflows/ci.yml)
+[![Release](https://github.com/tanguc/PersistentParadoxPlex/actions/workflows/release.yml/badge.svg)](https://github.com/tanguc/PersistentParadoxPlex/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+[Documentation](https://tanguc.github.io/PersistentParadoxPlex/)
 
 ![logo](./logo.svg)
 
-TCP load balancer for demultiplexing to GRPC peers !
-Get ride of your big monolithic application(s) where long lived TCP sockets can be a bottleneck, we got it for you.
+## The problem
 
----
+Your monolith handles TCP connections directly:
 
-## Introduction
+- **Can't transfer sockets** -- TCP connections are bound to the process that accepted them
+- **Can't scale out** -- pure TCP servers don't mix with microservices or the cloud
+- **Monolith bottleneck** -- I/O and business logic are coupled, networking becomes the limit
 
-Conceptually speaking, TCP has been of the favourite transport protocol (L4 in the OSI) once we're talking about resiliency and integrity of the data from end-to-end pipes. These connections are long-lived and usually bi-directional which able send lot of data through these pipes, however they embody few cons:
+## What PPlex solves
 
-- Can't tranfert dynamically the socket to another entity which will handle it
-- Can't scale out infinitely (pure TCP sockets does not mix well with microservices) => eg. the Cloud
-- Old monolithic apps which contains business heuristics are not built to handle a lot of I/O & Networking stuffs when they have been built at the day 0
+| Feature | Description |
+|---------|-------------|
+| **TCP demultiplexing** | Accept raw TCP connections and fan them out to multiple gRPC upstream peers |
+| **Socket lifecycle** | Automatic identification, UUID assignment, and lifecycle management |
+| **Round-robin routing** | Fair distribution of downstream sockets across upstream peers |
+| **Health checks** | Alive and readiness probes on all upstream gRPC peers |
+| **Management API** | HTTP API for dynamic control of upstream and downstream peers |
+| **Broadcast** | Send to all, active, or inactive downstream peers |
+| **Multi-language** | Generic Protobuf definitions -- upstream in Go, Java, Python, anything |
 
----
+## Quick start
 
-**Transfert dynamically the TCP socket ?**
+### Installation
 
-> Due to the constraints of what TCP offers, it looks not trivial or even nearly impossible to pass around sockets by sending them to others "entities" to handle them, this is a fact and we must to find a workaround to use it as a strength and meet market's ecosystem.
+#### Homebrew (macOS / Linux)
 
-**Scaling out with pure TCP stuffs**
+```bash
+brew tap tanguc/tap
+brew install persistent_paradox_plex
+```
 
-> Most of the time, people who are using pure TCP sockets are identifiying them in their front-end "big" monolithic app and handle from scratch all the life cycles. At the departure of these apps, I/O & Networking stuffs were not the first goals to achieve and deal with, but over the time, it gone like this and ended up to be the bottleneck of the whole system. Of course it would be possible to have multiple instances of these big monolithic apps but usually they tends to not work together and very hard to scale out over a network.
+#### Pre-built binaries
 
-**Old/Monolithic apps & I/O stuffs (eg. Networking)**
+Download from the [Releases page](https://github.com/tanguc/PersistentParadoxPlex/releases):
 
-> Leaving aside where all business heuristics/code are contained by these old and big monolithic apps, they tends to not be enough robust, resilient and finally performant when we're talking about I/O networking stuffs, most of the case because the languages and the framework was not aimed conceptually speaking to handle too much operations, and/or sometimes used frameworks were too buggy and not enough good for these kind of stuffs.
+| Platform | Architecture | Download |
+|----------|--------------|----------|
+| Linux | x86_64 | `persistent_paradox_plex-linux-x86_64.tar.gz` |
+| Linux | ARM64 | `persistent_paradox_plex-linux-aarch64.tar.gz` |
+| macOS | Intel | `persistent_paradox_plex-darwin-x86_64.tar.gz` |
+| macOS | Apple Silicon | `persistent_paradox_plex-darwin-aarch64.tar.gz` |
+| Windows | x86_64 | `persistent_paradox_plex-windows-x86_64.zip` |
 
-What we are bringing here will not change by magic all of these issues but will tackle them one by one according to how much effort users will put into the table. The main purpose is to change/improve whole system to be resilient & highly available, what we strongly believe is to users to draw out their capital gains by using their apps the right way eg. the business heuristic/codes. That's what really matters.
+#### Docker
 
-PersistentParadoxPlex is aimed to bring more flexibility and empower these old business apps by doing:
+```bash
+docker run -p 7999:7999 -p 8000:8000 tanguc/pplex:latest
+```
 
-- Identification of TCP sockets by using unique metadata
-- Efficiently handle the lifecycle of all TCP sockets
-- Demultiplex TCP sockets to upstreams microservices to pull out all benefits of your business/heuristics
-- Scale out your upstream servers to the infinite without worrying too much about downstream TCP sockets !
-- Keep your heuristics of your old business code by having the same real-time abstraction thanks to gRPC protocol
+#### From source
 
-## TLDR?
+```bash
+git clone https://github.com/tanguc/PersistentParadoxPlex
+cd PersistentParadoxPlex
+cargo build --release
+```
 
-- Would you like demultiplex your raw incoming TCP sockets to the infinity ?
-- Would you like to somebody to keep them alive and identify them for you ?
-- Would you like to split your big monolithic app and use them as microservices to scale out in the infinite (eg. the CLOUD) ?
-- Would you like to be still efficient and keep high resilient and performance via gRPC connections ?
+### First run
 
-**Then here you go, say hello to PersistentParadoxPlex !**
+```bash
+# start pplex with trace logging
+RUST_LOG=trace cargo run
 
----
+# connect a TCP client
+nc 127.0.0.1 7999
+```
 
 ## Architecture overview
 
 ![Architecture overview](./architecture_overview.svg)
 
----
+Downstream TCP clients connect to PPlex. Each connection is identified, assigned a UUID, and routed to an upstream gRPC peer via round-robin. Upstream services stay stateless and scale independently.
 
-## Features
+## Configuration
 
-- Demultplexing of TCP sockets
-- Identification and handle of lifecycle for TCP sockets
-- Unique UUID generated TCP sockets
-- Highly generic Protobuf definition for almost all uses cases
-- gRPC for upstreams clients (eg. the Cloud/K8S)
-- Fair distribution of downstream peers (TCP sockets) via Round Robin like heuristics
-- Broadcast to all/active/inactive downstream peers
-- Ready checks of upstream peers
-- Live checks of upstream peers
-- Dynamic control of upstream peers (for administrative purposes via HTTP req)
-- Dynamic control of downstream peers (for administrative purposes via HTTP req)
-- Dynamic runtime control (TODO) via HTTP req
-- Easily use multiple languages thanks by Google protobuf
-- High performance & resiliency (Rust language)
+```toml
+[server]
+host = "0.0.0.0"
+port = 7999                    # TCP listener port
 
----
+[[upstream]]
+host = "127.0.0.1"
+port = 45888                   # gRPC upstream target
+alive_timeout = 30             # health check interval (seconds)
+ready_timeout = 5              # readiness probe timeout
 
-## Limits
+# add more upstreams to distribute load
+# [[upstream]]
+# host = "127.0.0.1"
+# port = 45887
 
-Our component is not bind to any distribution or hardware specs, that's we take a
-position as a `proxy-as-a-service`.
-For cases where all TCP connections are bound to the load balancer by some strong networking constraints(aka what CARP & VRRP do), we do not offer a portability of tcp sockets between our load balancers, once a connection is established with the a load balancer, it will exist during the whole lifetime of the socket itself.
+[management_server]
+host = "0.0.0.0"
+port = 8000                    # HTTP management API
 
-Thus this load balancer is not aimed to be used as a completely stateless component but much more as a demultiplexer between pure TCP sockets and stateless microservices usually backed by some high performance database (Redis & co).
-
----
-
-## Recommendations
-
-In the case where this project is aimed to use as multiple instances, we recommend to add a `Round-Robin DNS` like mechanism in the front of this /these load(s) balancer(s), our main concerns is we would like to avoid VRRP /CARP protocols and let external networking mechanism to handle load balancers.
-
-If the goal behind is to replace a big monolithic app (completely stateful) where all synchronisation where have to happen, you'll have no choice to add an entity which will do synchronisation for you, eg. database like redis, mainly because of transactions between these TCP sockets and do not forget: it might happen that 10 requests from the same downstream peer (TCP socket) might not be received by the same upstream peer (gRPC instance) this is where all synchronisation stuff happens.
-
----
-
-## Prerequisites
-
-- Rust : rustc 1.48.0-nightly (build)
-- Protoc for generation of protofile (for upstream peers eg. microservices)
-- Docker if used as a container
-
----
-
-## Build
-
-```sh
-cargo build
+[management_server.tls]
+cert_path = ""
+key_path = ""
 ```
 
----
+## Protobuf / gRPC
 
-## Usage
+Upstream peers implement the service defined in [`misc/grpc/proto/upstream.proto`](misc/grpc/proto/upstream.proto). Use any language with gRPC support -- Go, Java, Python, Node.js, C#, etc.
 
-Implement/Use with the language of your choice the Google Protobuf residing in `misc/grpc/proto/upstream.proto`, start it as a server.
+Reference upstream server: [tanguc/golang-grpc-server](https://github.com/tanguc/golang-grpc-server)
 
----
-
-Start the server (TRACE mode):
-
-> In your localhost
-
-```sh
-RUST_LOG=trace cargo run
-```
-
-> By using the Docker container
-
-```sh
-docker run -p 7999:7999
-```
-
-NOTE: be careful to correctly use Docker network for upstream hosts resolution (example for Mac <https://docs.docker.com/docker-for-mac/networking/>)
-
-Connect your downstream TCP sockets/clients to the runtime
-
-```sh
-nc 127.0.0.1 7999
-```
-
-Enjoy !
-
----
-
-## TODO
-
-- SHOULD SHARE THE WHOLE CONTEXT THROUGH REDIS IN ORDER TO HAVE N GRPC CONNECTIONS ON EACH UPSTREAM PEERS
-
----
-
-## Contact
-
-_sergen[dot]tanguc[at]gmail[dot]com_
-
----
-
-## Benchmark
-
-Soon
-
----
-
-## Acknowledgements
-
-Thanks to the following team members for various answers:
-
-- Tokio
-- Tonic
-- Prost
-- Rust (discord channel)
-
----
-
-## Contributing
-
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
-
-Please make sure to update tests as appropriate.
-
-### Start the upstream peer with supported GRPC protocol
-
-For development purposes, it's much better to have another peer which will respond
-to our messages, by sending a dummy message !
-
-For the sake of simplicity we recommend to use the following:
-<https://github.com/tanguc/golang-grpc-server>
-
-Make sure to have Golang installed in your host.
-
-To start the GRPC server:
-`sh go run main.go --port YOUR_PORT_NUMBER`
-
-### How to change the protobuf file for revisions/improves ?
-
-Protobuf's output is generated inside the sub project called `proto_gen` which is a simple cargo project which will generated Rust server/clients files from the defined protobuf file.
+## Docker
 
 ```bash
+# run with default config
+docker run -p 7999:7999 -p 8000:8000 tanguc/pplex:latest
+
+# run with custom config
+docker run -v $(pwd)/config.toml:/app/config.toml -p 7999:7999 -p 8000:8000 tanguc/pplex:latest
+```
+
+## Development
+
+```bash
+# build
+cargo build
+
+# run with logging
+RUST_LOG=trace cargo run
+
+# regenerate protobuf stubs
 ./generate_rs_from_proto.sh && cargo build
 ```
 
-You have now the newly generated Rust file with your revisions !
+## Contributing
 
----
+```bash
+cargo test --all-features
+cargo clippy --all-features -- -D warnings
+cargo fmt --all -- --check
+```
 
 ## License
 
-[GPLv3](https://www.gnu.org/licenses/gpl-3.0.en.html)
-
----
+MIT -- see [LICENSE](LICENSE).

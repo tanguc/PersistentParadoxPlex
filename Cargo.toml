@@ -3,8 +3,10 @@ authors = ["tanguc <sergen.tanguc@gmail.com>"]
 edition = "2018"
 name = "persistent_paradox_plex"
 version = "0.1.0"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+license = "MIT"
+repository = "https://github.com/tanguc/PersistentParadoxPlex"
+description = "TCP load balancer that demultiplexes to gRPC upstream microservices"
+keywords = ["tcp", "grpc", "load-balancer", "proxy", "microservices"]
 
 [dependencies]
 anyhow = "1.0"

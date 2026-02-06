@@ -1,19 +1,20 @@
-FROM rust:1.46 as build
+FROM rust:1.85 AS build
 
+WORKDIR /app
 COPY . .
-# RUN rustup toolchain install nightly-2020-08-28
-# RUN rustup default nightly-2020-08-28
-# RUN cargo build --release
-RUN mkdir -p target/release
-RUN touch target/release/persistent_paradox_plex
-RUN touch config.toml
+RUN cargo build --release
 
-FROM rust:1.46-slim
-WORKDIR /
-COPY --from=build target/release/persistent_paradox_plex /persistent_paradox_plex
-COPY --from=build config.toml config.toml
+FROM debian:bookworm-slim
 
-ENTRYPOINT [ "./persistent_paradox_plex" ]
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=build /app/target/release/persistent_paradox_plex /app/persistent_paradox_plex
+COPY --from=build /app/config.toml /app/config.toml
 
 EXPOSE 7999
-EXPOSE 8080
+EXPOSE 8000
+
+ENTRYPOINT ["./persistent_paradox_plex"]
